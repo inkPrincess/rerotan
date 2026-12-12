@@ -17,20 +17,20 @@
  */
 
 #include <core/arena_allocator.hpp>
+#include <core/logging.hpp>
 
 #include <contracts>
-#include <print>
 
 auto handle_contract_violation(const std::contracts::contract_violation &violation) -> void {
-  std::println(stderr, "Contract violation: {}", violation.comment());
+  core::log::print(core::Log_Level::FATAL, "Contract violation: {}", core::Source_Location{violation.location()}, violation.comment());
 }
 
 auto main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[]) -> int {
-  std::println("Hello world");
+  core::log::info("Hello world!");
 
   auto allocator = core::Arena_Allocator{100zu};
   int *a = allocator.create<int>(3);
-  std::println("a = {}", *a);
+  core::log::info("a = {}", *a);
   
   return 0;
 }
