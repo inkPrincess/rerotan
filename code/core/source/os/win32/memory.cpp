@@ -21,11 +21,20 @@
 #include "win32.hpp"
 
 namespace core::os {
-  auto page_size() noexcept -> std::size_t {
-    ::SYSTEM_INFO info;
-    ::GetSystemInfo(&info);
+  auto process_heap() noexcept -> ::HANDLE {
+    static const ::HANDLE heap = ::GetProcessHeap();
+    return heap;
+  }
 
-    return static_cast<std::size_t>(info.dwPageSize);
+  auto page_size() noexcept -> std::size_t {
+    static std::size_t system_page_size = []() noexcept {
+      ::SYSTEM_INFO system_info;
+      ::GetSystemInfo(&system_info);
+
+      return static_cast<std::size_t>(system_info.dwPageSize);
+    }();
+
+    return system_page_size;
   }
 
   auto reserve_memory(std::size_t bytes) noexcept -> std::byte * {
@@ -38,10 +47,43 @@ namespace core::os {
   }
 
   auto release_memory(void *address, [[maybe_unused]] std::size_t bytes) noexcept -> void {
-    ::VirtualFree(address, 0, MEM_RELEASE);
+    if (address != nullptr) {
+      ::VirtualFree(address, 0, MEM_RELEASE);
+    }
   }
 
   auto decommit_memory(void *address, std::size_t bytes) noexcept -> void {
     ::VirtualFree(address, bytes, MEM_DECOMMIT);
+  }
+
+  auto heap_alloc(std::size_t bytes) noexcept -> void * {
+    return ::HeapAlloc(process_heap(), 0, bytes);
+
+  }
+  
+  auto heap_realloc(void *pointer, std::size_t bytes) noexcept -> void * {
+    if (pointer == nullptr) {
+      return heap_alloc(bytes);
+    }
+    return ::HeapReAlloc(process_heap(), 0, pointer, bytes);
+  }
+  
+  auto heap_size(const void *pointer) noexcept -> std::size_t {
+    if (pointer == nullptr) {
+      return 0;
+    }
+
+    const ::SIZE_T size = ::HeapSize(process_heap(), 0, pointer);
+    return size == static_cast<::SIZE_T>(-1) ? 0 : static_cast<std::size_t>(size);
+  }
+
+  auto heap_free(void *pointer) noexcept -> void {
+    if (pointer != nullptr) {
+      ::HeapFree(process_heap(), 0, pointer);
+    }
+  }
+
+  auto default_heap_alignment() noexcept -> std::size_t {
+    return MEMORY_ALLOCATION_ALIGNMENT;
   }
 } // namespace core::os

@@ -28,4 +28,11 @@ namespace core::os {
 
   auto release_memory(void *address, std::size_t bytes) noexcept -> void;
   auto decommit_memory(void *address, std::size_t bytes) noexcept -> void;
+
+  [[nodiscard]] auto heap_alloc(std::size_t bytes) noexcept -> void *;
+  [[nodiscard]] auto heap_realloc(void *pointer, std::size_t bytes) noexcept -> void *;
+  [[nodiscard]] auto heap_size(const void *pointer) noexcept -> std::size_t;
+  auto heap_free(void *pointer) noexcept -> void;
+
+  [[nodiscard]] auto default_heap_alignment() noexcept -> std::size_t;
 } // namespace core::os

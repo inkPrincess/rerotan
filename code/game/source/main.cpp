@@ -16,21 +16,30 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <core/arena_allocator.hpp>
+#include <core/debug.hpp>
 #include <core/logging.hpp>
 
-#include <contracts>
-
-auto handle_contract_violation(const std::contracts::contract_violation &violation) -> void {
-  core::log::print(core::Log_Level::FATAL, "Contract violation: {}", core::Source_Location{violation.location()}, violation.comment());
-}
+#include <vector> // @temp
 
 auto main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[]) -> int {
+  core::log::debug("Hello world!");
   core::log::info("Hello world!");
+  core::log::warn("Hello world!");
+  core::log::error("Hello world!");
+  core::log::fatal("Hello world!");
 
-  auto allocator = core::Arena_Allocator{100zu};
-  int *a = allocator.create<int>(3);
-  core::log::info("a = {}", *a);
+  // @temp: just making sure the metrics work properly
+  auto ints = std::vector<int>{1, 2, 3, 4};
+  for (auto i = 0; i < 30; i++) {
+    ints.push_back(i);
+  }
+
+  const auto memory_metrics_snapshot = core::generate_memory_metrics_snapshot();
+  core::log::info("Memory metrics snapshot:");
+  core::log::info("  total_allocation_count: {}", memory_metrics_snapshot.total_allocation_count);
+  core::log::info("  live_allocation_count: {}", memory_metrics_snapshot.live_allocation_count);
+  core::log::info("  total_allocated_bytes: {}", memory_metrics_snapshot.total_allocated_bytes);
+  core::log::info("  live_allocated_bytes: {}", memory_metrics_snapshot.live_allocated_bytes);
   
   return 0;
 }
