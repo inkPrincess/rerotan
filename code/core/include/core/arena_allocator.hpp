@@ -142,7 +142,7 @@ namespace core {
     requires std::is_nothrow_default_constructible_v<Allocated_Type> && std::is_nothrow_destructible_v<Allocated_Type>
   auto Arena_Allocator::create_n(std::size_t count) -> std::span<Allocated_Type> {
     if constexpr (std::is_trivially_destructible_v<Allocated_Type>) {
-      auto *raw = static_cast<Allocated_Type*>(allocate_size(sizeof(Allocated_Type), alignof(Allocated_Type)));
+      auto *raw = static_cast<Allocated_Type*>(allocate_size(sizeof(Allocated_Type) * count, alignof(Allocated_Type)));
       std::uninitialized_default_construct_n(raw, count);
 
       return {std::launder(raw), count};
