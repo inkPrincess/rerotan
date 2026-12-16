@@ -16,7 +16,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <core/os/window.hpp>
 #include <core/debug.hpp>
+#include <core/frame_allocator.hpp>
 #include <core/logging.hpp>
 
 #include <vector> // @temp
@@ -32,6 +34,38 @@ auto main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[]) -> int {
   auto ints = std::vector<int>{1, 2, 3, 4};
   for (auto i = 0; i < 30; i++) {
     ints.push_back(i);
+  }
+
+  auto window_result = core::os::Window::create({
+    .title     = "Rero-tan's Big Day Out",
+    .width     = 1920u,
+    .height    = 1080u,
+    .resizable = true
+  });
+
+  if (not window_result) {
+    core::log::fatal("Failed to create window: {}", window_result.error().error_code);
+    return EXIT_FAILURE;
+  }
+
+  auto window  = std::move(*window_result);
+  auto running = true;
+
+  while (running) {
+    for (const auto &event : window.poll_events()) {
+      std::visit([&](const auto &e) {
+        using Event_Type = std::decay_t<decltype(e)>;
+
+        if constexpr (std::is_same_v<Event_Type, core::os::Window_Quit_Event>) {
+          running = false;
+        } 
+        else if constexpr (std::is_same_v<Event_Type, core::os::Window_Resize_Event>) {
+          // ...
+        }
+      }, event);
+    }
+
+    core::frame_allocator().reset();
   }
 
   const auto memory_metrics_snapshot = core::generate_memory_metrics_snapshot();

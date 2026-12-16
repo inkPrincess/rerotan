@@ -27,6 +27,7 @@ set(MSVC_WARNINGS
 set(CLANG_GCC_WARNINGS
   -Wall
   -Wextra
+  -Wno-missing-field-initializers # Allow partial designated initializers (e.g., WNDCLASSEXW)
   -Wpedantic
   -Wconversion           # Implicit narrowing conversions
   -Wsign-conversion      # Signed/unsigned conversions
