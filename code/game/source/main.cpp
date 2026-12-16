@@ -21,22 +21,16 @@
 #include <core/frame_allocator.hpp>
 #include <core/logging.hpp>
 
-#include <vector> // @temp
+auto run() -> bool {
+  using namespace core;
 
-auto main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[]) -> int {
-  core::log::debug("Hello world!");
-  core::log::info("Hello world!");
-  core::log::warn("Hello world!");
-  core::log::error("Hello world!");
-  core::log::fatal("Hello world!");
+  log::debug("Hello world!");
+  log::info("Hello world!");
+  log::warn("Hello world!");
+  log::error("Hello world!");
+  log::fatal("Hello world!");
 
-  // @temp: just making sure the metrics work properly
-  auto ints = std::vector<int>{1, 2, 3, 4};
-  for (auto i = 0; i < 30; i++) {
-    ints.push_back(i);
-  }
-
-  auto window_result = core::os::Window::create({
+  auto window_result = os::Window::create({
     .title     = "Rero-tan's Big Day Out",
     .width     = 1920u,
     .height    = 1080u,
@@ -44,23 +38,20 @@ auto main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[]) -> int {
   });
 
   if (not window_result) {
-    core::log::fatal("Failed to create window: {}", window_result.error().error_code);
-    return EXIT_FAILURE;
+    log::fatal("Failed to create window: {}", window_result.error().error_code);
+    return false;
   }
 
-  auto window  = std::move(*window_result);
-  auto running = true;
+  os::Window window = std::move(*window_result);
+  bool running      = true;
 
   while (running) {
-    for (const auto &event : window.poll_events()) {
+    for (const os::Window_Event &event : window.poll_events()) {
       std::visit([&](const auto &e) {
         using Event_Type = std::decay_t<decltype(e)>;
 
         if constexpr (std::is_same_v<Event_Type, core::os::Window_Quit_Event>) {
           running = false;
-        } 
-        else if constexpr (std::is_same_v<Event_Type, core::os::Window_Resize_Event>) {
-          // ...
         }
       }, event);
     }
@@ -68,12 +59,17 @@ auto main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[]) -> int {
     core::frame_allocator().reset();
   }
 
-  const auto memory_metrics_snapshot = core::generate_memory_metrics_snapshot();
-  core::log::info("Memory metrics snapshot:");
-  core::log::info("  total_allocation_count: {}", memory_metrics_snapshot.total_allocation_count);
-  core::log::info("  live_allocation_count: {}", memory_metrics_snapshot.live_allocation_count);
-  core::log::info("  total_allocated_bytes: {}", memory_metrics_snapshot.total_allocated_bytes);
-  core::log::info("  live_allocated_bytes: {}", memory_metrics_snapshot.live_allocated_bytes);
-  
-  return 0;
+  const Memory_Metrics_Snapshot memory_metrics_snapshot = generate_memory_metrics_snapshot();
+  log::info("Memory metrics snapshot:");
+  log::info("  total_allocation_count: {}", memory_metrics_snapshot.total_allocation_count);
+  log::info("  live_allocation_count: {}", memory_metrics_snapshot.live_allocation_count);
+  log::info("  total_allocated_bytes: {}", memory_metrics_snapshot.total_allocated_bytes);
+  log::info("  live_allocated_bytes: {}", memory_metrics_snapshot.live_allocated_bytes);
+
+  return true;
+}
+
+auto main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[]) -> int {
+  bool success = run();
+  return success ? EXIT_SUCCESS : EXIT_FAILURE;
 }

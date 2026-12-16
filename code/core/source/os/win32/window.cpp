@@ -37,28 +37,30 @@ namespace core::os {
       if (message == WM_CREATE) {
         auto *create = reinterpret_cast<::CREATESTRUCTW *>(lparam);
         self = static_cast<Impl *>(create->lpCreateParams);
-        self->handle = handle;
-        ::SetWindowLongPtrW(self->handle, GWLP_USERDATA, reinterpret_cast<::LONG_PTR>(self));
+        ::SetWindowLongPtrW(handle, GWLP_USERDATA, reinterpret_cast<::LONG_PTR>(self));
       } else {
         self = reinterpret_cast<Impl *>(::GetWindowLongPtrW(handle, GWLP_USERDATA));
       }
 
-      if (self != nullptr && self->event_queue != nullptr) {
-        switch (message) {
-          case WM_SIZE:
-            self->event_queue->emplace_back(Window_Resize_Event{
-              .width  = LOWORD(lparam),
-              .height = HIWORD(lparam)
-            });
-            return 0;
-
-          case WM_CLOSE:
-            self->event_queue->emplace_back(Window_Quit_Event{});
-            return 0;
-        }
+      if (not self || not self->event_queue) {
+        return ::DefWindowProcW(handle, message, wparam, lparam);
       }
 
-      return ::DefWindowProcW(handle, message, wparam, lparam);
+      switch (message) {
+        case WM_SIZE:
+          self->event_queue->emplace_back(Window_Resize_Event{
+            .width  = LOWORD(lparam),
+            .height = HIWORD(lparam)
+          });
+          return 0;
+
+        case WM_CLOSE:
+          self->event_queue->emplace_back(Window_Quit_Event{});
+          return 0;
+
+        default:
+          return ::DefWindowProcW(handle, message, wparam, lparam);
+      }
     } 
   };
 
@@ -110,6 +112,7 @@ namespace core::os {
         .lpfnWndProc   = Impl::win32_callback,
         .hInstance     = instance,
         .hCursor       = ::LoadCursorW(nullptr, IDC_ARROW),
+        .hbrBackground = reinterpret_cast<::HBRUSH>(::GetStockObject(WHITE_BRUSH)),
         .lpszClassName = class_name
       };
 
@@ -131,7 +134,7 @@ namespace core::os {
     auto rect = ::RECT{0, 0, static_cast<int>(config.width), static_cast<int>(config.height)};
     ::AdjustWindowRect(&rect, style, FALSE);
 
-    auto handle = ::CreateWindowExW(
+    ::HWND handle = ::CreateWindowExW(
       0,
       class_name, 
       L"Test Title", 
