@@ -11,4 +11,6 @@ target_include_directories(rero_core
 target_link_libraries(rero_core 
   PRIVATE 
     rero::options
+  PUBLIC
+    glad
 )

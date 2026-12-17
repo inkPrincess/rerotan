@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 4.4)
-project(rero VERSION 0.1.0 DESCRIPTION "Rerotan Game" LANGUAGES CXX)
+project(rero VERSION 0.1.0 DESCRIPTION "Rerotan Game" LANGUAGES C CXX)
 
 option(RERO_BUILD_APP           "Build application (exe)"   ${PROJECT_IS_TOP_LEVEL})
 option(RERO_BUILD_TESTS         "Build tests"               ${PROJECT_IS_TOP_LEVEL})
@@ -53,4 +53,5 @@ endif()
 
 target_link_libraries(rero_options INTERFACE rero_warnings)
 
+add_subdirectory(vendor)
 add_subdirectory(code)

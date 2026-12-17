@@ -16,10 +16,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <core/os/opengl_context.hpp>
 #include <core/os/window.hpp>
+
 #include <core/debug.hpp>
 #include <core/frame_allocator.hpp>
 #include <core/logging.hpp>
+
+#include <glad/gl.h>
 
 auto run() -> bool {
   auto window_result = core::os::Window::create({
@@ -35,8 +39,27 @@ auto run() -> bool {
   }
 
   auto &window = *window_result;
-  auto running = true;
 
+  auto gl_context_result = core::os::OpenGL_Context::create(window, {
+    .version_major = 4,
+    .version_minor = 6,
+    .enable_vsync  = true,
+    .enable_debug  = false
+  });
+
+  if (not gl_context_result) {
+    core::log::fatal("Failed to create OpenGL context: {}", gl_context_result.error().error_code);
+    return false;
+  }
+
+  auto &gl_context = *gl_context_result;
+
+  if (not ::gladLoadGL(reinterpret_cast<::GLADloadfunc>(core::os::OpenGL_Context::load_proc_address))) {
+    core::log::fatal("Failed to load GLAD");
+    return false;
+  }
+
+  auto running = true;
   while (running) {
     for (const core::os::Window_Event &event : window.poll_events()) {
       std::visit([&](const auto &e) {
@@ -47,6 +70,11 @@ auto run() -> bool {
         }
       }, event);
     }
+
+    glClear(GL_COLOR_BUFFER_BIT);
+    glClearColor(1.0f, 0.0f, 1.0f, 1.0f);
+
+    gl_context.swap_buffers();
 
     core::frame_allocator().reset();
   }
