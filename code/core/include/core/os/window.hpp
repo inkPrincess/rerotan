@@ -64,7 +64,7 @@ namespace core::os {
     auto operator=(const Window &) -> Window & = delete("Cannot have duplicate handle to OS resource; use std::move instead.");
 
     Window(Window &&other) noexcept;
-    auto operator=(Window &&) noexcept -> Window &;
+    auto operator=(Window &&other) noexcept -> Window &;
 
     [[nodiscard]] static auto create(const Window::Config &config) noexcept -> std::expected<Window, Window::Error>;
 

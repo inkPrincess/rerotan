@@ -101,8 +101,8 @@ namespace core::os {
   }
 
   auto Window::create(const Window::Config &config) noexcept -> std::expected<Window, Window::Error> {
-    ::HINSTANCE instance = ::GetModuleHandleW(nullptr);
-    constexpr wchar_t class_name[] = L"inx_game_window_class";
+    auto instance = ::GetModuleHandleW(nullptr);
+    constexpr auto class_name = L"inx_game_window_class";
     
     static bool class_registered = false;
     if (not class_registered) {
@@ -123,9 +123,6 @@ namespace core::os {
       return std::unexpected{Error{.error_code = ::GetLastError()}};
     }
 
-    auto impl = std::make_unique<Window::Impl>();
-    impl->instance = instance;
-
     auto style = static_cast<::DWORD>(WS_OVERLAPPEDWINDOW | WS_VISIBLE);
     if (not config.resizable) {
         style &= ~static_cast<::DWORD>(WS_THICKFRAME | WS_MAXIMIZEBOX);
@@ -134,7 +131,9 @@ namespace core::os {
     auto rect = ::RECT{0, 0, static_cast<int>(config.width), static_cast<int>(config.height)};
     ::AdjustWindowRect(&rect, style, FALSE);
 
-    ::HWND handle = ::CreateWindowExW(
+    auto impl = std::make_unique<Window::Impl>();
+    impl->instance = instance;
+    impl->handle = ::CreateWindowExW(
       0,
       class_name, 
       L"Test Title", 
@@ -149,12 +148,9 @@ namespace core::os {
       impl.get()
     );
 
-    if (not handle) {
+    if (not impl->handle) {
       return std::unexpected{Error{.error_code = ::GetLastError()}};
     }
-
-    impl->handle = handle;
-    ::ShowWindow(impl->handle, SW_SHOW);
 
     return Window{impl.release()};
   }

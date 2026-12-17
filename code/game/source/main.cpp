@@ -22,15 +22,7 @@
 #include <core/logging.hpp>
 
 auto run() -> bool {
-  using namespace core;
-
-  log::debug("Hello world!");
-  log::info("Hello world!");
-  log::warn("Hello world!");
-  log::error("Hello world!");
-  log::fatal("Hello world!");
-
-  auto window_result = os::Window::create({
+  auto window_result = core::os::Window::create({
     .title     = "Rero-tan's Big Day Out",
     .width     = 1920u,
     .height    = 1080u,
@@ -38,15 +30,15 @@ auto run() -> bool {
   });
 
   if (not window_result) {
-    log::fatal("Failed to create window: {}", window_result.error().error_code);
+    core::log::fatal("Failed to create window: {}", window_result.error().error_code);
     return false;
   }
 
-  os::Window window = std::move(*window_result);
-  bool running      = true;
+  auto &window = *window_result;
+  auto running = true;
 
   while (running) {
-    for (const os::Window_Event &event : window.poll_events()) {
+    for (const core::os::Window_Event &event : window.poll_events()) {
       std::visit([&](const auto &e) {
         using Event_Type = std::decay_t<decltype(e)>;
 
@@ -59,12 +51,12 @@ auto run() -> bool {
     core::frame_allocator().reset();
   }
 
-  const Memory_Metrics_Snapshot memory_metrics_snapshot = generate_memory_metrics_snapshot();
-  log::info("Memory metrics snapshot:");
-  log::info("  total_allocation_count: {}", memory_metrics_snapshot.total_allocation_count);
-  log::info("  live_allocation_count: {}", memory_metrics_snapshot.live_allocation_count);
-  log::info("  total_allocated_bytes: {}", memory_metrics_snapshot.total_allocated_bytes);
-  log::info("  live_allocated_bytes: {}", memory_metrics_snapshot.live_allocated_bytes);
+  const auto memory_metrics_snapshot = core::generate_memory_metrics_snapshot();
+  core::log::info("Memory metrics snapshot:");
+  core::log::info("  total_allocation_count: {}", memory_metrics_snapshot.total_allocation_count);
+  core::log::info("  live_allocation_count: {}", memory_metrics_snapshot.live_allocation_count);
+  core::log::info("  total_allocated_bytes: {}", memory_metrics_snapshot.total_allocated_bytes);
+  core::log::info("  live_allocated_bytes: {}", memory_metrics_snapshot.live_allocated_bytes);
 
   return true;
 }

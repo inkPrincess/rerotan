@@ -30,7 +30,7 @@
 
 namespace {
   struct Dtor_Tracker {
-    int               id;
+    int id;
     std::vector<int> *log;
 
     Dtor_Tracker(int id_val, std::vector<int> *log_ptr) noexcept
@@ -48,18 +48,19 @@ namespace {
   };
 
   struct alignas(64) Over_Aligned {
-    std::uint64_t data[8]{};
-    int           value;
+    std::uint64_t data[8];
+    int value;
 
     explicit Over_Aligned(int v) noexcept
-      : value{v}
+      : data{}
+      , value{v}
     {
 
     }
   };
 
   struct Array_Item {
-    static inline int live_count = 0;
+    static inline auto live_count = 0;
 
     int value{42};
 
@@ -69,14 +70,14 @@ namespace {
 } // namespace
 
 TEST(ArenaAllocatorTest, ConstructionReservesAtLeastOnePage) {
-  core::Arena_Allocator arena{1zu};
+  auto arena = core::Arena_Allocator{1zu};
 
   EXPECT_EQ(arena.bytes_used(), 0zu);
   EXPECT_GE(arena.bytes_reserved(), core::os::page_size());
 }
 
 TEST(ArenaAllocatorTest, AllocateSizeRespectsAlignment) {
-  core::Arena_Allocator arena{64zu * 1024zu};
+  auto arena = core::Arena_Allocator{64zu * 1024zu};
 
   void *p1  = arena.allocate_size(1zu, 1zu);
   void *p8  = arena.allocate_size(4zu, 8zu);
@@ -89,13 +90,13 @@ TEST(ArenaAllocatorTest, AllocateSizeRespectsAlignment) {
 }
 
 TEST(ArenaAllocatorTest, CommitsAcrossMultiplePagesCleanly) {
-  const std::size_t     page = core::os::page_size();
-  core::Arena_Allocator arena{page * 8zu};
+  const auto page = core::os::page_size();
+  auto arena = core::Arena_Allocator{page * 8zu};
 
-  const std::size_t total_bytes = page * 4zu;
-  auto             *buffer      = static_cast<std::byte *>(arena.allocate_size(total_bytes, 16zu));
+  const auto total_bytes = page * 4zu;
+  auto *buffer = static_cast<std::byte *>(arena.allocate_size(total_bytes, 16zu));
 
-  for (std::size_t i = 0zu; i < total_bytes; ++i) {
+  for (auto i = 0zu; i < total_bytes; ++i) {
     buffer[i] = static_cast<std::byte>(i & 0xFFu);
   }
 
@@ -105,8 +106,8 @@ TEST(ArenaAllocatorTest, CommitsAcrossMultiplePagesCleanly) {
 }
 
 TEST(ArenaAllocatorTest, ThrowsBadAllocWhenReservationExceeded) {
-  const std::size_t     page = core::os::page_size();
-  core::Arena_Allocator arena{page};
+  const auto page = core::os::page_size();
+  auto arena = core::Arena_Allocator{page};
 
   [[maybe_unused]] void *ok = arena.allocate_size(page / 2zu, 16zu);
 
@@ -119,9 +120,9 @@ TEST(ArenaAllocatorTest, ThrowsBadAllocWhenReservationExceeded) {
 }
 
 TEST(ArenaAllocatorTest, CreateTrivialAndOverAlignedObjects) {
-  core::Arena_Allocator arena{64zu * 1024zu};
+  auto arena = core::Arena_Allocator{64zu * 1024zu};
 
-  int          *a = arena.create<int>(123);
+  int *a = arena.create<int>(123);
   Over_Aligned *b = arena.create<Over_Aligned>(999);
 
   ASSERT_NE(a, nullptr);
@@ -135,7 +136,7 @@ TEST(ArenaAllocatorTest, DestructorsRunInLifoOrderOnDestruction) {
   std::vector<int> dtor_order;
 
   {
-    core::Arena_Allocator arena{64zu * 1024zu};
+    auto arena = core::Arena_Allocator{64zu * 1024zu};
     [[maybe_unused]] auto *first  = arena.create<Dtor_Tracker>(1, &dtor_order);
     [[maybe_unused]] auto *second = arena.create<Dtor_Tracker>(2, &dtor_order);
     [[maybe_unused]] auto *third  = arena.create<Dtor_Tracker>(3, &dtor_order);
@@ -151,16 +152,17 @@ TEST(ArenaAllocatorTest, CreateNReturnsSpanAndDestroysAllElements) {
   Array_Item::live_count = 0;
 
   {
-    core::Arena_Allocator arena{64zu * 1024zu};
+    auto arena = core::Arena_Allocator{64zu * 1024zu};
 
-    std::span<int> trivial_items = arena.create_n<int>(8zu);
+    auto trivial_items = arena.create_n<int>(8zu);
     ASSERT_EQ(trivial_items.size(), 8zu);
+    
     for (std::size_t i = 0zu; i < trivial_items.size(); ++i) {
       trivial_items[i] = static_cast<int>(i + 1zu);
     }
     EXPECT_EQ(trivial_items[7zu], 8);
 
-    std::span<Array_Item> items = arena.create_n<Array_Item>(5zu);
+    auto items = arena.create_n<Array_Item>(5zu);
     ASSERT_EQ(items.size(), 5zu);
     EXPECT_EQ(Array_Item::live_count, 5);
 
@@ -176,12 +178,12 @@ TEST(ArenaAllocatorTest, CreateNReturnsSpanAndDestroysAllElements) {
 }
 
 TEST(ArenaAllocatorTest, MarkAndRollbackRewindsMemoryAndDestructors) {
-  std::vector<int>      dtor_order;
-  core::Arena_Allocator arena{64zu * 1024zu};
+  std::vector<int> dtor_order;
+  auto arena = core::Arena_Allocator{64zu * 1024zu};
 
   [[maybe_unused]] auto *persistent = arena.create<Dtor_Tracker>(1, &dtor_order);
-  const auto             mark_a     = arena.save_mark();
-  const std::size_t      used_at_a  = arena.bytes_used();
+  const auto mark_a    = arena.save_mark();
+  const auto used_at_a = arena.bytes_used();
 
   [[maybe_unused]] auto *temp_1 = arena.create<Dtor_Tracker>(2, &dtor_order);
   const auto             mark_b = arena.save_mark();
@@ -208,12 +210,12 @@ TEST(ArenaAllocatorTest, MarkAndRollbackRewindsMemoryAndDestructors) {
 }
 
 TEST(ArenaAllocatorTest, RollbackWithDecommitAllowsReallocation) {
-  const std::size_t     page = core::os::page_size();
-  core::Arena_Allocator arena{page * 8zu};
+  const auto page = core::os::page_size();
+  auto arena = core::Arena_Allocator{page * 8zu};
 
   const auto mark = arena.save_mark();
 
-  auto *first_pass        = static_cast<std::byte *>(arena.allocate_size(page * 4zu, 16zu));
+  auto *first_pass = static_cast<std::byte *>(arena.allocate_size(page * 4zu, 16zu));
   first_pass[page * 3zu] = std::byte{0xAB};
 
   arena.rollback_to(mark, /*decommit_pages=*/true);
@@ -231,15 +233,15 @@ TEST(ArenaAllocatorTest, MoveConstructionAndMoveAssignmentTransferOwnership) {
   {
     core::Arena_Allocator source{64zu * 1024zu};
     [[maybe_unused]] auto *obj1 = source.create<Dtor_Tracker>(10, &dtor_order);
-    const std::size_t      used = source.bytes_used();
+    const auto used = source.bytes_used();
 
-    core::Arena_Allocator moved_constructed{std::move(source)};
+    auto moved_constructed = core::Arena_Allocator{std::move(source)};
     EXPECT_EQ(source.bytes_used(), 0zu);
     EXPECT_EQ(source.bytes_reserved(), 0zu);
     EXPECT_EQ(moved_constructed.bytes_used(), used);
     EXPECT_TRUE(dtor_order.empty());
 
-    core::Arena_Allocator move_assigned{64zu * 1024zu};
+    auto move_assigned = core::Arena_Allocator{64zu * 1024zu};
     [[maybe_unused]] auto *obj2 = move_assigned.create<Dtor_Tracker>(99, &dtor_order);
 
     // Move assignment must destroy existing objects in target (#99) before taking ownership

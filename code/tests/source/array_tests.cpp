@@ -101,8 +101,8 @@ TEST(ArrayTest, PushBackAndEmplaceBackGrowAndPreserveElements) {
   auto arena  = core::Arena_Allocator{64zu * 1024zu};
   auto events = core::Array<Trivially_Copyable_Event>{arena};
 
-  for (std::uint32_t i = 0u; i < 100u; ++i) {
-    auto &ref = events.emplace_back(i, static_cast<std::uint64_t>(i * 10u), static_cast<std::int64_t>(i) - 50);
+  for (auto i = 0zu; i < 100zu; ++i) {
+    auto &ref = events.emplace_back(i, i * 10zu, static_cast<std::int64_t>(i - 50zu));
     EXPECT_EQ(&ref, &events.back());
   }
 
@@ -128,19 +128,20 @@ TEST(ArrayTest, NonTriviallyCopyableElementsUseMoveDuringGrowth) {
   auto arena = core::Arena_Allocator{64zu * 1024zu};
   auto items = core::Array<Non_Trivial_Copy_Trivial_Dtor>{arena, 16zu};
 
-  for (int i = 0; i < 16; ++i) {
-    items.emplace_back(i * 10);
-    EXPECT_FALSE(items[static_cast<std::size_t>(i)].was_moved);
+  for (auto i = 0zu; i < 16zu; ++i) {
+    items.emplace_back(static_cast<int>(i * 10zu));
+    EXPECT_FALSE(items[i].was_moved);
   }
 
   // 17th element exceeds initial 16-element capacity and triggers grow()
   items.emplace_back(160);
-
   ASSERT_EQ(items.size(), 17zu);
-  for (std::size_t i = 0zu; i < 16zu; ++i) {
+
+  for (auto i = 0zu; i < 16zu; ++i) {
     EXPECT_EQ(items[i].value, static_cast<int>(i * 10zu));
     EXPECT_TRUE(items[i].was_moved);
   }
+
   EXPECT_EQ(items[16zu].value, 160);
   EXPECT_FALSE(items[16zu].was_moved);
 }
@@ -149,31 +150,29 @@ TEST(ArrayTest, OverAlignedElementsMaintainAlignmentAcrossGrowth) {
   auto arena   = core::Arena_Allocator{64zu * 1024zu};
   auto aligned = core::Array<Over_Aligned_Element>{arena};
 
-  for (int i = 0; i < 40; ++i) {
+  for (auto i = 0zu; i < 40zu; ++i) {
     aligned.emplace_back(i);
     EXPECT_EQ(reinterpret_cast<std::uintptr_t>(aligned.data()) % alignof(Over_Aligned_Element), 0zu);
   }
 
   ASSERT_EQ(aligned.size(), 40zu);
-  for (int i = 0; i < 40; ++i) {
-    EXPECT_EQ(aligned[static_cast<std::size_t>(i)].id, i);
+  for (auto i = 0zu; i < 40zu; ++i) {
+    EXPECT_EQ(aligned[i].id, i);
   }
 }
 
 TEST(ArrayTest, FromRangeConstructorWorksWithSizedAndUnsizedRanges) {
   auto arena = core::Arena_Allocator{64zu * 1024zu};
 
-  // Sized range (std::array)
-  constexpr auto source     = std::array<int, 5>{1, 2, 3, 4, 5};
-  auto           from_sized = core::Array<int>{std::from_range, arena, source};
+  constexpr auto source = std::array<int, 5>{1, 2, 3, 4, 5};
+  auto from_sized = core::Array<int>{std::from_range, arena, source};
 
   ASSERT_EQ(from_sized.size(), 5zu);
   for (std::size_t i = 0zu; i < source.size(); ++i) {
     EXPECT_EQ(from_sized[i], source[i]);
   }
 
-  // Unsized range (std::views::filter)
-  auto evens_view    = source | std::views::filter([](int n) noexcept { return (n % 2) == 0; });
+  auto evens_view = source | std::views::filter([](auto n) noexcept { return (n % 2) == 0; });
   auto from_filtered = core::Array<int>{std::from_range, arena, evens_view};
 
   ASSERT_EQ(from_filtered.size(), 2zu);
@@ -201,7 +200,7 @@ TEST(ArrayTest, FrontBackPopBackAndClearBehaveAsExpected) {
   EXPECT_EQ(array.size(), 2zu);
   EXPECT_EQ(array.back(), 200);
 
-  const std::size_t capacity_before_clear = array.capacity();
+  const auto capacity_before_clear = array.capacity();
   array.clear();
   EXPECT_EQ(array.size(), 0zu);
   EXPECT_TRUE(array.is_empty());
@@ -209,25 +208,25 @@ TEST(ArrayTest, FrontBackPopBackAndClearBehaveAsExpected) {
 }
 
 TEST(ArrayTest, ConstOverloadsAndDeducingThisPreserveConstness) {
-  auto arena         = core::Arena_Allocator{64zu * 1024zu};
+  auto arena = core::Arena_Allocator{64zu * 1024zu};
   auto mutable_array = core::Array<int>{arena, 4zu};
   mutable_array.push_back(7);
   mutable_array.push_back(14);
 
-  const core::Array<int> &const_array = mutable_array;
+  const auto &const_array = mutable_array;
 
   EXPECT_EQ(const_array[0zu], 7);
   EXPECT_EQ(const_array.front(), 7);
   EXPECT_EQ(const_array.back(), 14);
   EXPECT_EQ(const_array.data(), mutable_array.data());
 
-  int sum = 0;
-  for (const int value : const_array) {
+  auto sum = 0;
+  for (const auto value : const_array) {
     sum += value;
   }
   EXPECT_EQ(sum, 21);
 
-  std::span<const int> const_span = const_array.span();
+  auto const_span = const_array.span();
   ASSERT_EQ(const_span.size(), 2zu);
   EXPECT_EQ(const_span[1zu], 14);
 }
@@ -244,8 +243,8 @@ TEST(ArrayTest, ImplicitAndExplicitSpanConversionsWork) {
   mutable_span[1zu] = 25;
   EXPECT_EQ(array[1zu], 25);
 
-  const core::Array<int> &const_ref  = array;
-  std::span<const int>    const_span = const_ref;
+  const auto &const_ref = array;
+  std::span<const int> const_span = const_ref;
   ASSERT_EQ(const_span.size(), 3zu);
   EXPECT_EQ(const_span[1zu], 25);
 }
@@ -256,8 +255,8 @@ TEST(ArrayTest, MoveConstructorTransfersOwnershipAndNullsSource) {
   source.push_back(42);
   source.push_back(84);
 
-  const int        *original_data     = source.data();
-  const std::size_t original_capacity = source.capacity();
+  const auto *original_data    = source.data();
+  const auto original_capacity = source.capacity();
 
   auto destination = core::Array<int>{std::move(source)};
 

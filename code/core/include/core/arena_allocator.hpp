@@ -34,7 +34,7 @@ namespace core {
   }
 
   class Arena_Allocator {
-   private:
+  private:
     struct Destructor {
       using DtorFn = void (*)(void *ptr, std::size_t n) noexcept;
 
@@ -53,9 +53,9 @@ namespace core {
 
     auto destroy_until(Destructor *target_tail) noexcept -> void;
 
-   public:
+  public:
     class Mark {
-     private:
+    private:
       friend class Arena_Allocator;
 
       const Arena_Allocator *parent_;
@@ -63,16 +63,18 @@ namespace core {
       std::size_t saved_commit_point_;
       Destructor *saved_destructor_tail_;
 
-      constexpr Mark(const Arena_Allocator *parent, std::size_t commit_point, Destructor *destructor_tail) noexcept
-        : parent_{parent}
-        , saved_commit_point_{commit_point}
-        , saved_destructor_tail_{destructor_tail}
-      {
+      explicit Mark(const Arena_Allocator *parent, std::size_t commit_point, Destructor *destructor_tail) noexcept;
 
-      }
-
-     public:
+    public:
       Mark() = delete;
+
+      ~Mark() = default;
+
+      Mark(const Mark &) = delete;
+      auto operator=(const Mark &) -> Mark & = delete;
+
+      Mark(Mark &&) = delete;
+      auto operator=(Mark &&) -> Mark & = delete;
     };
 
     Arena_Allocator() = delete;
@@ -100,7 +102,7 @@ namespace core {
 
     [[nodiscard]] auto save_mark() const noexcept -> Mark;
 
-    auto rollback_to(Mark mark, bool decommit_pages = false) noexcept -> void
+    auto rollback_to(const Mark &mark, bool decommit_pages = false) noexcept -> void
       pre(mark.parent_ == this);
 
     auto reset(bool decommit_pages = false) noexcept -> void;
@@ -109,19 +111,22 @@ namespace core {
 
     [[nodiscard]] auto bytes_used() const noexcept -> std::size_t;
   };
+} // namespace core
 
+namespace core {
   template <typename Allocated_Type, typename... Arg_Types>
     requires std::is_nothrow_constructible_v<Allocated_Type, Arg_Types...> && std::is_nothrow_destructible_v<Allocated_Type>
   auto Arena_Allocator::create(Arg_Types &&...arguments) -> Allocated_Type * {
     if constexpr (std::is_trivially_destructible_v<Allocated_Type>) {
       auto *raw = static_cast<Allocated_Type *>(allocate_size(sizeof(Allocated_Type), alignof(Allocated_Type)));
       return std::construct_at(raw, std::forward<Arg_Types>(arguments)...);
-    } else {
-      constexpr std::size_t alignment   = std::max(alignof(Allocated_Type), alignof(Destructor));
-      constexpr std::size_t dtor_offset = align_up(sizeof(Allocated_Type), alignof(Destructor));
-      constexpr std::size_t total_size  = dtor_offset + sizeof(Destructor);
+    } 
+    else {
+      constexpr auto alignment   = std::max(alignof(Allocated_Type), alignof(Destructor));
+      constexpr auto dtor_offset = align_up(sizeof(Allocated_Type), alignof(Destructor));
+      constexpr auto total_size  = dtor_offset + sizeof(Destructor);
 
-      auto   *base = static_cast<std::byte *>(allocate_size(total_size, alignment));
+      auto *base   = static_cast<std::byte *>(allocate_size(total_size, alignment));
       auto *object = std::construct_at(reinterpret_cast<Allocated_Type *>(base), std::forward<Arg_Types>(arguments)...);
 
       destructor_tail_ = std::construct_at(
@@ -146,12 +151,13 @@ namespace core {
       std::uninitialized_default_construct_n(raw, count);
 
       return {std::launder(raw), count};
-    } else {
-      constexpr std::size_t alignment = std::max(alignof(Allocated_Type), alignof(Destructor));
+    } 
+    else {
+      constexpr auto alignment = std::max(alignof(Allocated_Type), alignof(Destructor));
 
-      const std::size_t payload_size = sizeof(Allocated_Type) * count;
-      const std::size_t dtor_offset  = align_up(payload_size, alignof(Destructor));
-      const std::size_t total_size   = dtor_offset + sizeof(Destructor);
+      const auto payload_size = sizeof(Allocated_Type) * count;
+      const auto dtor_offset  = align_up(payload_size, alignof(Destructor));
+      const auto total_size   = dtor_offset + sizeof(Destructor);
 
       auto *base = static_cast<std::byte *>(allocate_size(total_size, alignment));
       

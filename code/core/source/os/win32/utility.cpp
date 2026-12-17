@@ -22,7 +22,7 @@
 
 namespace core::os {
   auto write_to_console(std::string_view message) noexcept -> void {
-    ::HANDLE console_handle = ::GetStdHandle(STD_OUTPUT_HANDLE);
+    auto console_handle = ::GetStdHandle(STD_OUTPUT_HANDLE);
 
     ::DWORD characters_written = 0;
     ::WriteConsoleA(console_handle, message.data(), static_cast<::DWORD>(message.size()), &characters_written, NULL);

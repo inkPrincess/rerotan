@@ -22,13 +22,24 @@
 #include <utility>
 
 namespace core {
+  Arena_Allocator::Mark::Mark(const Arena_Allocator *parent, std::size_t commit_point, Destructor *destructor_tail) noexcept
+    : parent_{parent}
+    , saved_commit_point_{commit_point}
+    , saved_destructor_tail_{destructor_tail}
+  {
+
+  }
+
   auto Arena_Allocator::destroy_until(Destructor *target_tail) noexcept -> void {
-    Destructor *current = destructor_tail_;
+    auto *current = destructor_tail_;
+    
     while (current != target_tail) {
-      Destructor *previous = current->previous;
+      auto *previous = current->previous;
+      
       current->destructor(current->array, current->array_length);
       current = previous;
     }
+
     destructor_tail_ = target_tail;
   }
 
@@ -71,23 +82,22 @@ namespace core {
   }
 
   auto Arena_Allocator::allocate_size(std::size_t size_in_bytes, std::size_t alignment_in_bytes) -> void * {
-    const std::uintptr_t base    = reinterpret_cast<std::uintptr_t>(memory_);
-    const std::uintptr_t current = base + memory_committed_;
-    const std::uintptr_t aligned = align_up(current, alignment_in_bytes);
+    const auto current = reinterpret_cast<std::size_t>(memory_ + memory_committed_);
+    const auto aligned = align_up(current, alignment_in_bytes);
 
-    const std::size_t padding   = aligned - current;
-    const std::size_t new_total = memory_committed_ + padding + size_in_bytes;
+    const auto padding   = aligned - current;
+    const auto new_total = memory_committed_ + padding + size_in_bytes;
 
     if (new_total > memory_reserved_) {
       throw std::bad_alloc{};
     }
 
-    const std::size_t page_size = os::page_size();
-    const std::size_t current_limit = align_up(memory_committed_, page_size);
-    const std::size_t target_limit  = align_up(new_total, page_size);
+    const auto page_size = os::page_size();
+    const auto current_limit = align_up(memory_committed_, page_size);
+    const auto target_limit  = align_up(new_total, page_size);
 
     if (target_limit > current_limit) {
-      const std::size_t bytes_to_commit = target_limit - current_limit;
+      const auto bytes_to_commit = target_limit - current_limit;
       if (not os::commit_memory(memory_ + current_limit, bytes_to_commit)) {
         throw std::bad_alloc{};
       }
@@ -101,13 +111,13 @@ namespace core {
     return Mark{this, memory_committed_, destructor_tail_};
   }
 
-  auto Arena_Allocator::rollback_to(Mark mark, bool decommit_pages) noexcept -> void {
+  auto Arena_Allocator::rollback_to(const Mark &mark, bool decommit_pages) noexcept -> void {
     destroy_until(mark.saved_destructor_tail_);
 
     if (decommit_pages && memory_committed_ > mark.saved_commit_point_) {
-      const std::size_t page_size = os::page_size();
-      const std::size_t old_limit = align_up(memory_committed_, page_size);
-      const std::size_t new_limit = align_up(mark.saved_commit_point_, page_size);
+      const auto page_size = os::page_size();
+      const auto old_limit = align_up(memory_committed_, page_size);
+      const auto new_limit = align_up(mark.saved_commit_point_, page_size);
 
       if (old_limit > new_limit) {
         os::decommit_memory(memory_ + new_limit, old_limit - new_limit);
