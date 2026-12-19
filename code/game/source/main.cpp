@@ -26,6 +26,14 @@
 
 #include <glad/gl.h>
 
+static constexpr char shader_vert_source[] = { 
+  #embed "shaders/basic.vert" suffix(, '\0') 
+};
+
+static constexpr char shader_frag_source[] = { 
+  #embed "shaders/basic.frag" suffix(, '\0') 
+};
+
 struct Triangle_Vertex {
   float x, y, z;
   float r, g, b;
@@ -79,72 +87,6 @@ public:
   }
 };
 
-static auto create_test_shader() -> GLuint {
-  const char *vertex_src = R"(
-    #version 460 core
-
-    layout (location = 0) in vec3 a_pos;
-    layout (location = 1) in vec3 a_colour;
-
-    out vec3 v_colour;
-
-    void main() {
-      gl_Position = vec4(a_pos, 1.0);
-      v_colour = a_colour;
-    }
-  )";
-
-  const char *fragment_src = R"(
-    #version 460 core
-
-    in vec3 v_colour;
-    out vec4 frag_colour;
-
-    void main() {
-      frag_colour = vec4(v_colour, 1.0);
-    }
-  )";
-
-  auto compile = [](GLenum type, const char *src) -> GLuint {
-    GLuint shader = glCreateShader(type);
-    glShaderSource(shader, 1, &src, nullptr);
-    glCompileShader(shader);
-
-    GLint ok = 0;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-
-    if (not ok) {
-      char log[512];
-      glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-      core::log::error("Shader compilation error: {}", log);
-    }
-
-    return shader;
-  };
-
-  GLuint vs = compile(GL_VERTEX_SHADER, vertex_src);
-  GLuint fs = compile(GL_FRAGMENT_SHADER, fragment_src);
-
-  GLuint program = glCreateProgram();
-  glAttachShader(program, vs);
-  glAttachShader(program, fs);
-  glLinkProgram(program);
-
-  GLint ok = 0;
-  glGetProgramiv(program, GL_LINK_STATUS, &ok);
-  
-  if (not ok) {
-    char log[512];
-    glGetProgramInfoLog(program, sizeof(log), nullptr, log);
-    core::log::error("Shader linking error: {}", log);
-  }
-
-  glDeleteShader(vs);
-  glDeleteShader(fs);
-
-  return program;
-}
-
 auto run() -> bool {
   auto window_result = core::os::Window::create({
     .title     = "Rero-tan's Big Day Out",
@@ -197,7 +139,11 @@ auto run() -> bool {
   };
 
   auto buffer  = core::Vertex_Buffer{sizeof(Triangle_Vertex), 1024 * 1024, 3, description};
-  auto program = create_test_shader();
+  
+  auto asset_arena    = core::Arena_Allocator{16zu * 1024zu * 1024zu};
+  auto shader_manager = core::Shader_Manager{asset_arena};
+
+  const auto program = shader_manager.load(core::Shader_Stage::from_embed("shaders/basic.vert", shader_vert_source), core::Shader_Stage::from_embed("shaders/basic.frag", shader_frag_source));
 
   auto running = true;
   while (running) {
@@ -219,9 +165,9 @@ auto run() -> bool {
       writer->push_quad( 0.0f,  0.0f, 0.4f, 0.4f, 0.0f, 0.0f, 1.0f, 0.0f); // smaller green square
     }
 
-    glUseProgram(program);
-
-    buffer.draw();
+    if (auto shader_api = shader_manager.bind(program)) {
+      buffer.draw();  
+    }
 
     gl_context.swap_buffers();
 

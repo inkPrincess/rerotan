@@ -18,10 +18,14 @@
 
 #pragma once
 
+#include <core/container/array.hpp>
+#include <core/arena_allocator.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 
 namespace core {
@@ -148,6 +152,124 @@ namespace core {
     [[nodiscard]] auto elements_count() const noexcept -> std::size_t;
 
     [[nodiscard]] auto current_base() const noexcept -> Element_Type;
+  };
+
+  struct Program_ID {
+    static constexpr auto invalid_handle = std::numeric_limits<std::uint32_t>::max();
+    
+    std::uint32_t handle = invalid_handle;
+
+    [[nodiscard]] explicit operator bool() const noexcept {
+      return handle != invalid_handle;
+    }
+
+    auto operator==(const Program_ID &) const noexcept -> bool = default;
+  };
+
+  struct Shader_Stage {
+    enum class Kind : std::uint8_t {
+      FILE,
+      SOURCE
+    };
+
+    std::string_view name;
+    std::string_view source;
+    Kind             kind;
+
+    [[nodiscard]] static consteval auto from_embed(std::string_view name, std::string_view source) noexcept -> Shader_Stage {
+      return {
+        .name   = name,
+        .source = source,
+        .kind   = Kind::SOURCE
+      };
+    }
+
+    [[nodiscard]] static constexpr auto from_file(std::string_view path) noexcept -> Shader_Stage {
+      return {
+        .name   = path,
+        .source = {},
+        .kind   = Kind::FILE
+      };
+    }
+  };
+
+  class Shader_Manager {
+  private:
+    using Shader_ID = std::uint32_t;
+
+    enum class Shader_Kind {
+      VERTEX,
+      FRAGMENT
+    };
+
+    struct Uniform_Entry {
+      std::string_view name;
+      std::uint32_t    location;
+    };
+
+    struct Shader_Entry {
+      std::string_view name;
+      std::uint32_t    handle;
+    };
+
+    struct Program_Entry {
+      Shader_ID     vertex_shader_id;
+      Shader_ID     fragment_shader_id;
+      std::uint32_t program_id;
+
+      Array<Uniform_Entry> uniforms;
+    };
+
+    Arena_Allocator     *allocator_;
+    Array<Shader_Entry>  shaders_;
+    Array<Program_Entry> programs_;
+    bool                 api_active_;
+
+    [[nodiscard]] auto get_or_compile_shader(const Shader_Stage &stage, Shader_Kind kind) noexcept -> Shader_ID;
+    [[nodiscard]] auto get_or_link_program(Shader_ID vertex_shader_id, Shader_ID fragment_shader_id) noexcept -> Program_ID;
+
+  public:
+    class Shader_API {
+    private:
+      friend class Shader_Manager;
+
+      Shader_Manager *parent_;
+      Program_Entry  *program_;
+
+      explicit Shader_API(Shader_Manager *parent, Program_Entry *program) noexcept;
+
+    public:
+      Shader_API() = delete;
+
+      ~Shader_API();
+
+      Shader_API(const Shader_API &) = delete;
+      auto operator=(const Shader_API &) -> Shader_API & = delete;
+
+      Shader_API(Shader_API &&) = delete;
+      auto operator=(Shader_API &&) -> Shader_API & = delete;
+
+      explicit operator bool() const noexcept {
+        return (parent_ != nullptr) and (program_ != nullptr);
+      }
+    };
+
+    Shader_Manager() = delete;
+    explicit Shader_Manager(Arena_Allocator &allocator) noexcept;
+
+    Shader_Manager(const Shader_Manager &) = delete;
+    auto operator=(const Shader_Manager &) -> Shader_Manager & = delete;
+
+    Shader_Manager(Shader_Manager &&) = delete;
+    auto operator=(Shader_Manager &&) -> Shader_Manager & = delete;
+
+    [[nodiscard]] auto load(const Shader_Stage &vertex_stage, const Shader_Stage &fragment_stage) noexcept -> Program_ID;
+    [[nodiscard]] auto load(std::string_view vertex_shader_path, std::string_view fragment_shader_path) noexcept -> Program_ID;
+
+    [[nodiscard]] auto bind(Program_ID program) noexcept -> Shader_API
+      pre(program);
+
+    [[nodiscard]] auto shader_active() const noexcept -> bool;
   };
 } // namespace core
 

@@ -16,6 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <core/logging.hpp>
 #include <core/renderer.hpp>
 
 #include <glad/gl.h>
@@ -155,5 +156,112 @@ namespace core {
     element_count_ = 0zu;
 
     state_ = State::READY_TO_WRITE;
+  }
+
+  Shader_Manager::Shader_API::Shader_API(Shader_Manager *parent, Program_Entry *program) noexcept
+    : parent_{parent}
+    , program_{program}
+  {
+    glUseProgram(program->program_id);
+  }
+
+  Shader_Manager::Shader_API::~Shader_API() {
+    glUseProgram(0);
+    parent_->api_active_ = false;
+  }
+
+  auto Shader_Manager::get_or_compile_shader(const Shader_Stage &stage, Shader_Kind kind) noexcept -> Shader_ID {
+    for (auto index = 0zu; index < shaders_.size(); ++index) {
+      if (shaders_[index].name == stage.name) {
+        return shaders_[index].handle;
+      }
+    }
+
+    GLenum shader_type = 0;
+    switch (kind) {
+      case Shader_Kind::VERTEX:   shader_type = GL_VERTEX_SHADER; break;
+      case Shader_Kind::FRAGMENT: shader_type = GL_FRAGMENT_SHADER; break;
+    }
+
+    auto shader_id = glCreateShader(shader_type);
+    auto *source = stage.source.data();
+    glShaderSource(shader_id, 1, &source, nullptr);
+    glCompileShader(shader_id);
+
+    GLint ok = 0;
+    glGetShaderiv(shader_id, GL_COMPILE_STATUS, &ok);
+
+    if (not ok) {
+      char error_log[512];
+      glGetShaderInfoLog(shader_id, sizeof(error_log), nullptr, error_log);
+      log::error("Failed to load shader '{}': {}", stage.name, error_log);
+
+      return 0;
+    }
+
+    shaders_.emplace_back(stage.name, shader_id);
+    return shader_id;
+  }
+  
+  auto Shader_Manager::get_or_link_program(Shader_ID vertex_shader_id, Shader_ID fragment_shader_id) noexcept -> Program_ID {
+    for (auto index = 0u; index < programs_.size(); ++index) {
+      if ((programs_[index].vertex_shader_id == vertex_shader_id) and (programs_[index].fragment_shader_id == fragment_shader_id)) {
+        return Program_ID{index};
+      }
+    }
+
+    GLuint program_id = glCreateProgram();
+    glAttachShader(program_id, vertex_shader_id);
+    glAttachShader(program_id, fragment_shader_id);
+    glLinkProgram(program_id);
+
+    GLint ok = 0;
+    glGetProgramiv(program_id, GL_LINK_STATUS, &ok);
+
+    if (not ok) {
+      char error_log[512];
+      glGetProgramInfoLog(program_id, sizeof(error_log), nullptr, error_log);
+      log::error("Failed to compile program: {}", error_log);
+
+      return Program_ID{};
+    }
+
+    const auto id = programs_.size();
+    programs_.emplace_back(vertex_shader_id, fragment_shader_id, program_id, Array<Uniform_Entry>{*allocator_, 8zu});
+    
+    return Program_ID{static_cast<std::uint32_t>(id)};
+  }
+
+  Shader_Manager::Shader_Manager(Arena_Allocator &allocator) noexcept
+    : allocator_{&allocator}
+    , shaders_{allocator, 24zu}
+    , programs_{allocator, 12zu}
+  {
+
+  }
+
+  auto Shader_Manager::load(const Shader_Stage &vertex_stage, const Shader_Stage &fragment_stage) noexcept -> Program_ID {
+    const auto vertex_shader_id   = get_or_compile_shader(vertex_stage, Shader_Kind::VERTEX);
+    const auto fragment_shader_id = get_or_compile_shader(fragment_stage, Shader_Kind::FRAGMENT);
+
+    return get_or_link_program(vertex_shader_id, fragment_shader_id);
+  }
+
+  auto Shader_Manager::load(std::string_view vertex_shader_path, std::string_view fragment_shader_path) noexcept -> Program_ID {
+    return load(Shader_Stage::from_file(vertex_shader_path), Shader_Stage::from_file(fragment_shader_path));
+  }
+
+  auto Shader_Manager::bind(Program_ID program) noexcept -> Shader_API {
+    auto *entry = &programs_[program.handle];
+    if (entry->program_id == 0u) {
+      return Shader_API{nullptr, nullptr};
+    }
+
+    api_active_ = true;
+    return Shader_API{this, entry};
+  }
+
+  auto Shader_Manager::shader_active() const noexcept -> bool {
+    return api_active_;
   }
 } // namespace core

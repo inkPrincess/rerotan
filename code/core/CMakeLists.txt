@@ -14,3 +14,5 @@ target_link_libraries(rero_core
   PUBLIC
     glad
 )
+
+target_compile_options(rero_core PUBLIC "--embed-dir=${CMAKE_SOURCE_DIR}/assets")

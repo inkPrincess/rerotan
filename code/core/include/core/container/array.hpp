@@ -47,8 +47,7 @@ namespace core {
       pre(minimum_capacity >= 16zu);
 
   public:
-    Array() = delete;
-
+    Array() = default;
     explicit Array(Arena_Allocator &allocator, std::size_t initial_capacity = 0zu);
 
     template <std::ranges::input_range Range_Type>
