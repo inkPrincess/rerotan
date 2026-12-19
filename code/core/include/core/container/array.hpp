@@ -20,9 +20,12 @@
 
 #include <core/arena_allocator.hpp>
 
+#include <algorithm>
+#include <bit>
 #include <concepts>
 #include <cstddef>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <new>
 #include <ranges>

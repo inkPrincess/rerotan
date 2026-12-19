@@ -16,8 +16,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <core/container/array.hpp>
 #include <core/os/window.hpp>
-#include <core/container.hpp>
 #include <core/frame_allocator.hpp>
 
 #include "win32.hpp"

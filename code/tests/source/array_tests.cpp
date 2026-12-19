@@ -17,7 +17,7 @@
  */
 
 #include <core/arena_allocator.hpp>
-#include <core/container.hpp>
+#include <core/container/array.hpp>
 
 #include <gtest/gtest.h>
 
