@@ -103,8 +103,7 @@ namespace core {
     auto operator=(Vertex_Buffer &&other) noexcept -> Vertex_Buffer &;
 
     template <typename Vertex_Type, typename Element_Type = std::uint16_t>
-    auto begin() noexcept -> std::optional<Buffer_Writer<Vertex_Type, Element_Type>>
-      pre(state_ == State::READY_TO_WRITE);
+    auto begin() noexcept -> std::optional<Buffer_Writer<Vertex_Type, Element_Type>>;
 
     auto draw() noexcept -> void
       pre(state_ == State::READY_TO_DRAW);

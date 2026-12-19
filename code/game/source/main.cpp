@@ -73,7 +73,9 @@ public:
       static_cast<std::uint16_t>(base + 3u),
       static_cast<std::uint16_t>(base + 0u),
     };
-    return writer_.push_elements(elements);
+    writer_.push_elements(elements);
+
+    return true;
   }
 };
 

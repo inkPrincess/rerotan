@@ -119,7 +119,8 @@ namespace core {
       if constexpr (std::is_trivially_copyable_v<Value_Type> && std::is_implicit_lifetime_v<Value_Type>) {
         std::memcpy(new_data, data_, sizeof(Value_Type) * size_);
         new_data = std::start_lifetime_as_array<Value_Type>(new_data, size_);
-      } else {
+      } 
+      else {
         std::uninitialized_move_n(data_, size_, new_data);
       }
     }
@@ -151,6 +152,7 @@ namespace core {
     if constexpr (std::ranges::sized_range<Range_Type>) {
       reserve(std::ranges::size(range));
     }
+
     for (auto &&element : std::forward<Range_Type>(range)) {
       emplace_back(std::forward<decltype(element)>(element));
     }
@@ -186,6 +188,7 @@ namespace core {
 
     Value_Type *slot = std::construct_at(data_ + size_, std::forward<Arg_Types>(arguments)...);
     ++size_;
+
     return *slot;
   }
 
@@ -211,7 +214,7 @@ namespace core {
     requires std::is_trivially_destructible_v<Value_Type>
   template <typename Self>
   auto Array<Value_Type>::operator[](this Self &&self, std::size_t index) noexcept -> auto && {
-    contract_assert(index < self.size());
+    contract_assert(index < self.size()); // @gcc: GCC 16.2 cannot handle deducing this + preconditions, so this is here
     return std::forward_like<Self>(self.data_[index]);
   }
 
@@ -219,7 +222,7 @@ namespace core {
     requires std::is_trivially_destructible_v<Value_Type>
   template <typename Self>
   auto Array<Value_Type>::front(this Self &&self) noexcept -> auto && {
-    contract_assert(self.size() > 0zu);
+    contract_assert(self.size() > 0zu); // @gcc: GCC 16.2 cannot handle deducing this + preconditions, so this is here
     return std::forward_like<Self>(self.data_[0zu]);
   }
 
@@ -227,7 +230,7 @@ namespace core {
     requires std::is_trivially_destructible_v<Value_Type>
   template <typename Self>
   auto Array<Value_Type>::back(this Self &&self) noexcept -> auto && {
-    contract_assert(self.size() > 0zu);
+    contract_assert(self.size() > 0zu); // @gcc: GCC 16.2 cannot handle deducing this + preconditions, so this is here
     return std::forward_like<Self>(self.data_[self.size_ - 1zu]);
   }
 
@@ -237,7 +240,8 @@ namespace core {
   auto Array<Value_Type>::data(this Self &&self) noexcept {
     if constexpr (std::is_const_v<std::remove_reference_t<Self>>) {
       return static_cast<const Value_Type *>(self.data_);
-    } else {
+    } 
+    else {
       return self.data_;
     }
   }

@@ -114,7 +114,7 @@ namespace core {
   auto Arena_Allocator::rollback_to(const Mark &mark, bool decommit_pages) noexcept -> void {
     destroy_until(mark.saved_destructor_tail_);
 
-    if (decommit_pages && memory_committed_ > mark.saved_commit_point_) {
+    if (decommit_pages and (memory_committed_ > mark.saved_commit_point_)) {
       const auto page_size = os::page_size();
       const auto old_limit = align_up(memory_committed_, page_size);
       const auto new_limit = align_up(mark.saved_commit_point_, page_size);

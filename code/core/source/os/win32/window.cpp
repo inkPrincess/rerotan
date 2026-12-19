@@ -42,7 +42,7 @@ namespace core::os {
         self = reinterpret_cast<Impl *>(::GetWindowLongPtrW(handle, GWLP_USERDATA));
       }
 
-      if (not self || not self->event_queue) {
+      if ((not self) or (not self->event_queue)) {
         return ::DefWindowProcW(handle, message, wparam, lparam);
       }
 

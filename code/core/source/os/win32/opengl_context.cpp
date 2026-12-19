@@ -113,7 +113,7 @@ namespace core::os {
     ::ReleaseDC(dummy_handle, dummy_device_context);
     ::DestroyWindow(dummy_handle);
 
-    if (not (extensions.choose_pixel_format && extensions.create_context_attribs && extensions.swap_interval)) {
+    if (not (extensions.choose_pixel_format and extensions.create_context_attribs and extensions.swap_interval)) {
       return std::unexpected{OpenGL_Context::Error{.error_code = ::GetLastError()}};
     }
 
@@ -195,7 +195,7 @@ namespace core::os {
 
     int pixel_format = 0;
     ::UINT num_formats = 0;
-    if ((not extensions.choose_pixel_format(impl->device_context, pixel_attributes, nullptr, 1, &pixel_format, &num_formats)) || (num_formats == 0)) {
+    if ((not extensions.choose_pixel_format(impl->device_context, pixel_attributes, nullptr, 1, &pixel_format, &num_formats)) or (num_formats == 0)) {
       ::ReleaseDC(impl->handle, impl->device_context);
       return std::unexpected{Error{.error_code = ::GetLastError()}};
     }
@@ -245,7 +245,7 @@ namespace core::os {
     void *proc = reinterpret_cast<void *>(::wglGetProcAddress(name));
 
     // wglGetProcAddress returns nullptr (or sentinel values 1, 2, 3, -1) for OpenGL 1.1 core functions
-    if (proc == nullptr || proc == reinterpret_cast<void *>(0x1) || proc == reinterpret_cast<void *>(0x2) || proc == reinterpret_cast<void *>(0x3) || proc == reinterpret_cast<void *>(-1)) {
+    if ((proc == nullptr) or (proc == reinterpret_cast<void *>(0x1)) or (proc == reinterpret_cast<void *>(0x2)) or (proc == reinterpret_cast<void *>(0x3)) or (proc == reinterpret_cast<void *>(-1))) {
       static ::HMODULE opengl32 = ::LoadLibraryW(L"opengl32.dll");
       proc = reinterpret_cast<void *>(::GetProcAddress(opengl32, name));
     }

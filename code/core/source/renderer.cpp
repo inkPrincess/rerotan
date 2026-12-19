@@ -62,7 +62,6 @@ namespace core {
     glVertexArrayElementBuffer(vao_, ebo_);
 
     for (const auto &description : descriptions) {
-      auto is_float_type = false;
       GLenum type = 0;
       switch (description.type) {
         case Vertex_Attribute_Type::BYTE:           type = GL_BYTE; break;
@@ -71,13 +70,13 @@ namespace core {
         case Vertex_Attribute_Type::UNSIGNED_BYTE:  type = GL_UNSIGNED_BYTE; break;
         case Vertex_Attribute_Type::UNSIGNED_SHORT: type = GL_UNSIGNED_SHORT; break;
         case Vertex_Attribute_Type::UNSIGNED_INT:   type = GL_UNSIGNED_INT; break;
-        case Vertex_Attribute_Type::FLOAT:          type = GL_FLOAT; is_float_type = true; break;
+        case Vertex_Attribute_Type::FLOAT:          type = GL_FLOAT;break;
       }
 
       const auto attribute_slot = static_cast<GLuint>(description.slot);
       glEnableVertexArrayAttrib(vao_, attribute_slot);
 
-      if (description.is_normalised or is_float_type) {
+      if (description.is_normalised or (type == GL_FLOAT)) {
         glVertexArrayAttribFormat(vao_, attribute_slot, description.size, type, GL_TRUE, description.offset);
       }
       else {
@@ -101,14 +100,14 @@ namespace core {
     , vao_{std::exchange(other.vao_, 0u)}
     , vbo_{std::exchange(other.vbo_, 0u)}
     , ebo_{std::exchange(other.ebo_, 0u)}
-    , vertex_size_{std::exchange(other.vertex_size_, 0zu)}
-    , buffer_size_{std::exchange(other.buffer_size_, 0zu)}
-    , buffer_count_{std::exchange(other.buffer_count_, 0zu)}
-    , active_buffer_{std::exchange(other.active_buffer_, 0zu)}
-    , vertex_count_{std::exchange(other.vertex_count_, 0zu)}
-    , element_count_{std::exchange(other.element_count_, 0zu)}
-    , vbo_ring_{std::move(other.vbo_ring_)}
-    , ebo_ring_{std::move(other.ebo_ring_)}
+    , vertex_size_{other.vertex_size_}
+    , buffer_size_{other.buffer_size_}
+    , buffer_count_{other.buffer_count_}
+    , active_buffer_{other.active_buffer_}
+    , vertex_count_{other.vertex_count_}
+    , element_count_{other.element_count_}
+    , vbo_ring_{other.vbo_ring_}
+    , ebo_ring_{other.ebo_ring_}
   {
 
   }
@@ -127,15 +126,15 @@ namespace core {
       vbo_ = std::exchange(other.vbo_, 0u);
       ebo_ = std::exchange(other.ebo_, 0u);
       
-      vertex_size_   = std::exchange(other.vertex_size_, 0zu);
-      buffer_size_   = std::exchange(other.buffer_size_, 0zu);
-      buffer_count_  = std::exchange(other.buffer_count_, 0zu);
-      active_buffer_ = std::exchange(other.active_buffer_, 0zu);
-      vertex_count_  = std::exchange(other.vertex_count_, 0zu);
-      element_count_ = std::exchange(other.element_count_, 0zu);
+      vertex_size_   = other.vertex_size_;
+      buffer_size_   = other.buffer_size_;
+      buffer_count_  = other.buffer_count_;
+      active_buffer_ = other.active_buffer_;
+      vertex_count_  = other.vertex_count_;
+      element_count_ = other.element_count_;
       
-      vbo_ring_ = std::move(other.vbo_ring_);
-      ebo_ring_ = std::move(other.ebo_ring_);
+      vbo_ring_ = other.vbo_ring_;
+      ebo_ring_ = other.ebo_ring_;
     }
 
     return *this;
